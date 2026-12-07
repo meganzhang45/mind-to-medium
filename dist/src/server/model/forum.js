@@ -2,11 +2,23 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Feed = exports.Post = void 0;
 const result_1 = require("../../result");
-function isMedium(value) {
-    return value === "painting" || value === "drawing" || value === "sculpture";
+/**
+ * Checks if a given medium is valid.
+ *
+ * @param medium the given medium
+ * @returns {boolean} true if the medium is one of "painting", "drawing", or "sculpture"
+ */
+function isMedium(medium) {
+    return medium === "painting" || medium === "drawing" || medium === "sculpture";
 }
+/**
+ * Checks if a given value is a record (i.e., an object with string keys).
+ *
+ * @param value the given value
+ * @returns {boolean} true if the value is a record
+ */
 function isRecord(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
+    return typeof value === "object" && value !== null;
 }
 /**
  * A post of a piece of art in progress.
@@ -25,6 +37,7 @@ class Post {
     photo;
     description;
     commentSection;
+    cheers;
     /**
      * Create a new post with an empty comment section.
      *
@@ -50,6 +63,7 @@ class Post {
         this.photo = photo;
         this.description = description;
         this.commentSection = [];
+        this.cheers = 0;
     }
     /**
      * @returns {string} the title of the artwork
@@ -88,6 +102,12 @@ class Post {
         return this.commentSection.slice();
     }
     /**
+     * @returns {number} the number of cheers this post has received
+     */
+    getCheers() {
+        return this.cheers;
+    }
+    /**
      * Add a comment to this post, as the newest comment.
      *
      * @param {string} username alias of the commenter; empty becomes "Anonymous"
@@ -102,6 +122,12 @@ class Post {
         this.commentSection.unshift({ username: name, text: comment });
     }
     /**
+     * Give this post one more cheer.
+     */
+    cheer() {
+        this.cheers = this.cheers + 1;
+    }
+    /**
      * @returns {PostData} plain data for saving (no class instances)
      */
     toData() {
@@ -112,6 +138,7 @@ class Post {
             photo: this.photo,
             description: this.description,
             commentSection: this.commentSection.map((c) => ({ username: c.username, text: c.text })),
+            cheers: this.cheers,
         };
     }
     /**
@@ -135,37 +162,6 @@ class Post {
     }
 }
 exports.Post = Post;
-/**
- * Rebuild one post from saved data through the Post constructor and addComment,
- * so the Post invariant is checked.
- *
- * @param {unknown} data one unchecked entry from the save file
- * @returns {Result<Post, string>} the post, or an error saying what is wrong
- */
-function loadPost(data) {
-    if (!isRecord(data) || typeof data.title !== "string" || typeof data.username !== "string"
-        || typeof data.medium !== "string" || typeof data.photo !== "string"
-        || typeof data.description !== "string" || !Array.isArray(data.commentSection)) {
-        return (0, result_1.err)("a saved post has the wrong shape");
-    }
-    if (!isMedium(data.medium)) {
-        return (0, result_1.err)("Medium must be one of: painting, drawing, or sculpture.");
-    }
-    try {
-        const post = new Post(data.title, data.username, data.medium, data.photo, data.description);
-        const comments = data.commentSection;
-        for (let i = comments.length - 1; i >= 0; i--) {
-            const c = comments[i];
-            if (isRecord(c) && typeof c.username === "string" && typeof c.text === "string") {
-                post.addComment(c.username, c.text);
-            }
-        }
-        return (0, result_1.ok)(post);
-    }
-    catch (error) {
-        return (0, result_1.err)(error instanceof Error ? error.message : String(error));
-    }
-}
 /**
  * The website's public feed with a collection of posts.
  *
@@ -225,7 +221,7 @@ class Feed {
      * @returns {FeedData} plain data for saving
      */
     toData() {
-        return { posts: this.posts.map((p) => p.toData()) };
+        return { posts: this.posts.map((post) => post.toData()) };
     }
     /**
      * Rebuild a feed from saved data.
@@ -252,6 +248,51 @@ class Feed {
         }
         return (0, result_1.ok)(feed);
     }
+    topPosts() {
+        const sortedPosts = this.posts.toSorted((a, b) => {
+            if (b.getCheers() !== a.getCheers()) {
+                return b.getCheers() - a.getCheers(); // more cheers first
+            }
+            return a.getId() - b.getId(); // tie: lower id (posted earlier) first
+        });
+        return sortedPosts.slice(0, 50);
+    }
 }
 exports.Feed = Feed;
+function loadPost(data) {
+    if (!isRecord(data) ||
+        typeof data.title !== "string" ||
+        typeof data.username !== "string" ||
+        typeof data.medium !== "string" ||
+        typeof data.photo !== "string" ||
+        typeof data.description !== "string" ||
+        !Array.isArray(data.commentSection)) {
+        return (0, result_1.err)("a saved post has the wrong shape");
+    }
+    if (!isMedium(data.medium)) {
+        return (0, result_1.err)("Medium must be one of: painting, drawing, or sculpture.");
+    }
+    // a post saved without a cheers field has 0 cheers
+    let cheers = 0;
+    if (typeof data.cheers === "number" && data.cheers > 0) {
+        cheers = Math.floor(data.cheers);
+    }
+    try {
+        const post = new Post(data.title, data.username, data.medium, data.photo, data.description);
+        const comments = data.commentSection;
+        for (let i = comments.length - 1; i >= 0; i--) {
+            const c = comments[i];
+            if (isRecord(c) && typeof c.username === "string" && typeof c.text === "string") {
+                post.addComment(c.username, c.text);
+            }
+        }
+        for (let i = 0; i < cheers; i++) {
+            post.cheer();
+        }
+        return (0, result_1.ok)(post);
+    }
+    catch (error) {
+        return (0, result_1.err)(error instanceof Error ? error.message : String(error));
+    }
+}
 //# sourceMappingURL=forum.js.map

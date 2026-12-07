@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppService = void 0;
 exports.startService = startService;
+exports.findPost = findPost;
 const result_1 = require("../result");
 const forum_1 = require("./model/forum");
 const persistence_1 = require("./persistence");
@@ -79,5 +80,15 @@ async function startService(path = "data/feed.json") {
         throw new Error(loaded.error);
     }
     return service;
+}
+/**
+ * The post with this id, or undefined when there is none.
+ *
+ * @param {Post} service the service to search
+ * @param {string} id the post id
+ * @returns {Post | undefined} the matching entry, or undefined
+ */
+function findPost(service, id) {
+    return service.getFeed().getPost(Number(id));
 }
 //# sourceMappingURL=service.js.map

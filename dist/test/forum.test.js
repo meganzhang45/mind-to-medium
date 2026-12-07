@@ -65,16 +65,13 @@ function makePost(title, medium) {
         (0, vitest_1.expect)(post.getDescription()).toBe("");
     });
     (0, vitest_1.test)("throws for an empty title", () => {
-        (0, vitest_1.expect)(() => new forum_1.Post("", "ana", "drawing", "url", "WIP"))
-            .toThrow("Ensure you have filled in the title, medium, and photo fields.");
+        (0, vitest_1.expect)(() => new forum_1.Post("", "ana", "drawing", "url", "WIP")).toThrow("Ensure you have filled in the title, medium, and photo fields.");
     });
     (0, vitest_1.test)("throws for an empty photo", () => {
-        (0, vitest_1.expect)(() => new forum_1.Post("Study", "ana", "drawing", "", "WIP"))
-            .toThrow("Ensure you have filled in the title, medium, and photo fields.");
+        (0, vitest_1.expect)(() => new forum_1.Post("Study", "ana", "drawing", "", "WIP")).toThrow("Ensure you have filled in the title, medium, and photo fields.");
     });
     (0, vitest_1.test)("throws for a medium that is not allowed", () => {
-        (0, vitest_1.expect)(() => new forum_1.Post("Study", "ana", "photography", "url", "WIP"))
-            .toThrow("Medium must be one of: painting, drawing, or sculpture.");
+        (0, vitest_1.expect)(() => new forum_1.Post("Study", "ana", "photography", "url", "WIP")).toThrow("Medium must be one of: painting, drawing, or sculpture.");
     });
 });
 (0, vitest_1.describe)("updateFeed", () => {
@@ -162,6 +159,7 @@ function makePost(title, medium) {
             photo: "url",
             description: "WIP",
             commentSection: [{ username: "ben", text: "nice" }],
+            cheers: 0
         });
     });
     (0, vitest_1.test)("saves a feed as plain data, newest first", () => {
@@ -231,10 +229,16 @@ function makePost(title, medium) {
     });
     (0, vitest_1.test)("reports an error for a blank comment", () => {
         const data = {
-            posts: [{
-                    title: "a", username: "ana", medium: "drawing", photo: "url", description: "d",
+            posts: [
+                {
+                    title: "a",
+                    username: "ana",
+                    medium: "drawing",
+                    photo: "url",
+                    description: "d",
                     commentSection: [{ username: "ben", text: "" }],
-                }],
+                },
+            ],
         };
         (0, vitest_1.expect)(forum_1.Feed.load(data).ok).toBe(true);
         const result = forum_1.Feed.load(data);
@@ -244,12 +248,101 @@ function makePost(title, medium) {
     });
     (0, vitest_1.test)("reports an error for a comment with the wrong shape", () => {
         const data = {
-            posts: [{
-                    title: "a", username: "ana", medium: "drawing", photo: "url", description: "d",
+            posts: [
+                {
+                    title: "a",
+                    username: "ana",
+                    medium: "drawing",
+                    photo: "url",
+                    description: "d",
                     commentSection: ["not a comment"],
-                }],
+                },
+            ],
         };
         (0, vitest_1.expect)(forum_1.Feed.load(data).ok).toBe(true);
+    });
+});
+(0, vitest_1.describe)("cheers", () => {
+    (0, vitest_1.test)("a new post has no cheers", () => {
+        const post = new forum_1.Post("a", "ana", "drawing", "url", "d");
+        (0, vitest_1.expect)(post.getCheers()).toBe(0);
+    });
+    (0, vitest_1.test)("each cheer adds one", () => {
+        const post = new forum_1.Post("a", "ana", "drawing", "url", "d");
+        post.cheer(); // was post.getCheers();
+        post.cheer(); // was post.getCheers();
+        (0, vitest_1.expect)(post.getCheers()).toBe(2); // this one stays
+    });
+    (0, vitest_1.test)("cheers are saved by toData", () => {
+        const post = new forum_1.Post("a", "ana", "drawing", "url", "d");
+        post.cheer(); // was post.getCheers();
+        (0, vitest_1.expect)(post.toData().cheers).toBe(1);
+    });
+    (0, vitest_1.test)("cheers survive toData and Feed.load", () => {
+        const feed = new forum_1.Feed();
+        const post = makePost("a", "painting");
+        post.cheer();
+        post.cheer();
+        post.cheer();
+        feed.updateFeed(post);
+        const result = forum_1.Feed.load(JSON.parse(JSON.stringify(feed.toData())));
+        (0, vitest_1.expect)(result.ok).toBe(true);
+        if (result.ok) {
+            (0, vitest_1.expect)(result.value.viewFeed()[0].getCheers()).toBe(3);
+        }
+    });
+    (0, vitest_1.test)("a saved post with no cheers field loads with 0 cheers", () => {
+        const result = forum_1.Feed.load({
+            posts: [{ title: "a", username: "ana", medium: "drawing", photo: "url", description: "d", commentSection: [] }],
+        });
+        (0, vitest_1.expect)(result.ok).toBe(true);
+        if (result.ok) {
+            (0, vitest_1.expect)(result.value.viewFeed()[0].getCheers()).toBe(0);
+        }
+    });
+});
+(0, vitest_1.describe)("topPosts", () => {
+    function cheered(title, cheers) {
+        const post = makePost(title, "drawing");
+        for (let i = 0; i < cheers; i++) {
+            post.cheer();
+        }
+        return post;
+    }
+    (0, vitest_1.test)("lists posts most cheered first", () => {
+        const feed = new forum_1.Feed();
+        feed.updateFeed(cheered("low", 1));
+        feed.updateFeed(cheered("top", 100));
+        feed.updateFeed(cheered("mid", 5));
+        const titles = feed.topPosts().map((p) => p.getTitle());
+        (0, vitest_1.expect)(titles).toEqual(["top", "mid", "low"]);
+    });
+    (0, vitest_1.test)("equal cheers: the post made first comes first", () => {
+        const feed = new forum_1.Feed();
+        feed.updateFeed(cheered("earlier", 3));
+        feed.updateFeed(cheered("later", 3));
+        const titles = feed.topPosts().map((p) => p.getTitle());
+        (0, vitest_1.expect)(titles).toEqual(["earlier", "later"]);
+    });
+    (0, vitest_1.test)("returns at most 50 posts, keeping the most cheered", () => {
+        const feed = new forum_1.Feed();
+        for (let i = 0; i < 60; i++) {
+            feed.updateFeed(cheered("post " + i, i));
+        }
+        const top = feed.topPosts();
+        (0, vitest_1.expect)(top.length).toBe(50);
+        (0, vitest_1.expect)(top[0].getTitle()).toBe("post 59");
+        (0, vitest_1.expect)(top[49].getTitle()).toBe("post 10");
+    });
+    (0, vitest_1.test)("is empty for an empty feed", () => {
+        (0, vitest_1.expect)(new forum_1.Feed().topPosts()).toEqual([]);
+    });
+    (0, vitest_1.test)("does not change the feed's newest-first order", () => {
+        const feed = new forum_1.Feed();
+        feed.updateFeed(cheered("first", 0));
+        feed.updateFeed(cheered("second", 9));
+        feed.topPosts();
+        (0, vitest_1.expect)(feed.viewFeed()[0].getTitle()).toBe("second");
     });
 });
 //# sourceMappingURL=forum.test.js.map

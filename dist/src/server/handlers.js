@@ -4,19 +4,14 @@ exports.getHealth = getHealth;
 exports.getPosts = getPosts;
 exports.createPost = createPost;
 exports.createComment = createComment;
+exports.cheerPost = cheerPost;
+exports.getTopPosts = getTopPosts;
 const router_1 = require("./framework/router");
 const forum_1 = require("./model/forum");
+const service_1 = require("./service");
+const validate_1 = require("./validate");
 function getHealth(_request, service) {
     return (0, router_1.respond)(200, { ok: true, service: service.name });
-}
-function isRecord(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function isOptionalString(value) {
-    return value === undefined || typeof value === "string";
-}
-function stringOrEmpty(value) {
-    return typeof value === "string" ? value : "";
 }
 /** The JSON shape a client sees for one post.
  *
@@ -33,10 +28,8 @@ function postBody(post) {
         photo: data.photo,
         description: data.description,
         comments: data.commentSection,
+        cheers: data.cheers
     };
-}
-function messageOf(error) {
-    return error instanceof Error ? error.message : String(error);
 }
 /**
  * GET /posts and GET /posts?medium=painting (Stories 1 and 3).
@@ -58,25 +51,27 @@ function getPosts(request, service) {
     return (0, router_1.respond)(200, result.value.map((post) => postBody(post)));
 }
 /**
- * POST /posts (Story 2): Saves the feed after the model accepts the post.
+ * POST /posts (Story 2).
  *
- * @param {HttpRequest} request the request with a JSON body for the new post
- * @param {AppService} service the service that holds the live feed and saves it
- * @returns {Promise<HttpResponse>} 201 with the new post, or 400/500 with an error message
+ * @param request
+ * @param service
+ * @returns
  */
 async function createPost(request, service) {
-    const body = request.body;
-    if (!isRecord(body) || typeof body.title !== "string" || typeof body.medium !== "string"
-        || typeof body.photo !== "string" || !isOptionalString(body.username)
-        || !isOptionalString(body.description)) {
-        return (0, router_1.fail)(400, "body must be { title: string, medium: string, photo: string, username?: string, description?: string }");
+    const parsed = (0, validate_1.parseNewPost)(request.body);
+    if (!parsed.ok) {
+        return (0, router_1.fail)(400, parsed.error);
     }
+    const input = parsed.value;
     let post;
     try {
-        post = new forum_1.Post(body.title, stringOrEmpty(body.username), body.medium, body.photo, stringOrEmpty(body.description));
+        post = new forum_1.Post(input.title, input.username, input.medium, input.photo, input.description);
     }
     catch (error) {
-        return (0, router_1.fail)(400, messageOf(error));
+        if (error instanceof Error) {
+            return (0, router_1.fail)(400, error.message);
+        }
+        return (0, router_1.fail)(400, "invalid request");
     }
     service.getFeed().updateFeed(post);
     const saved = await service.save();
@@ -86,33 +81,74 @@ async function createPost(request, service) {
     return (0, router_1.respond)(201, postBody(post));
 }
 /**
- * POST /posts/:id/comments (Story 4). Saves the feed after the model accepts the comment.
+ * POST /posts/:id/comments (Story 4): adds a comment to a post and saves the feed
+ * after the model accepts it.
  *
- * @param {HttpRequest} request the request with a JSON body for the new comment
+ * @param {HttpRequest} request params.id is the post id; the body is the new comment as JSON
  * @param {AppService} service the service that holds the live feed and saves it
- * @returns {Promise<HttpResponse>} 201 with the post, or 400/404/500 with an error message
+ * @returns {Promise<HttpResponse>} 201 with the updated post; 400 if the body is the
+ *   wrong shape or the comment is blank; 404 if no post has that id; 500 if the save fails
  */
 async function createComment(request, service) {
-    const idText = request.params.id;
-    const id = Number(idText);
-    const post = Number.isInteger(id) ? service.getFeed().getPost(id) : undefined;
+    const post = (0, service_1.findPost)(service, request.params.id);
     if (post === undefined) {
-        return (0, router_1.fail)(404, "no post with id '" + idText + "'");
+        return unknownPost(request.params.id);
     }
-    const body = request.body;
-    if (!isRecord(body) || typeof body.text !== "string" || !isOptionalString(body.username)) {
-        return (0, router_1.fail)(400, "body must be { text: string, username?: string }");
+    const parsed = (0, validate_1.parseNewComment)(request.body);
+    if (!parsed.ok) {
+        return (0, router_1.fail)(400, parsed.error);
     }
     try {
-        post.addComment(stringOrEmpty(body.username), body.text);
+        post.addComment(parsed.value.username, parsed.value.text);
     }
     catch (error) {
-        return (0, router_1.fail)(400, messageOf(error));
+        if (error instanceof Error) {
+            return (0, router_1.fail)(400, error.message);
+        }
+        return (0, router_1.fail)(400, "invalid request");
     }
     const saved = await service.save();
     if (!saved.ok) {
         return (0, router_1.fail)(500, saved.error);
     }
     return (0, router_1.respond)(201, postBody(post));
+}
+/**
+ * POST /posts/:id/cheers (Story 7): gives a post one more cheer and saves the feed.
+ *
+ * @param {HttpRequest} request params.id is the post id; there is no body
+ * @param {AppService} service the service that holds the live feed and saves it
+ * @returns {Promise<HttpResponse>} 200 with the updated post; 404 if no post has that id;
+ *   500 if the save fails
+ */
+async function cheerPost(request, service) {
+    const post = (0, service_1.findPost)(service, request.params.id);
+    if (post === undefined) {
+        return unknownPost(request.params.id);
+    }
+    post.cheer();
+    const saved = await service.save();
+    if (!saved.ok) {
+        return (0, router_1.fail)(500, saved.error);
+    }
+    return (0, router_1.respond)(200, postBody(post));
+}
+/**
+ * GET /posts/top (Story 8): the 50 most cheered posts, most cheered first.
+ *
+ * @param {HttpRequest} _request unused
+ * @param {AppService} service the service that holds the live feed
+ * @returns {HttpResponse} 200 with up to 50 posts
+ */
+function getTopPosts(_request, service) {
+    const top = service.getFeed().topPosts();
+    return (0, router_1.respond)(200, top.map((post) => postBody(post)));
+}
+/**
+ * @param {string} id the requested id
+ * @returns {HttpResponse} 404 with "no post with id '<id>'"
+ */
+function unknownPost(id) {
+    return (0, router_1.fail)(404, "no post with id '" + id + "'");
 }
 //# sourceMappingURL=handlers.js.map
