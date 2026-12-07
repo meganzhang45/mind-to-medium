@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>MindToMedium</title>
+	<link rel="stylesheet" href="style.css" />
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap"
+		rel="stylesheet">
+</head>
+
+<body>
+	<header class="site-header">
+		<h1>MindToMedium</h1>
+		<p>Share your work in progress, get suggestions from other artists, and keep each other motivated.</p>
+	</header>
+
+	<main>
+		<section class="panel" aria-labelledby="share-heading">
+			<h2 id="share-heading">Share a work in progress</h2>
+			<form id="post-form" novalidate>
+				<label for="post-title">Title</label>
+				<input id="post-title" type="text" placeholder="For example: Harbour at dawn, sketch 2" />
+
+				<label for="post-medium">Medium</label>
+				<select id="post-medium">
+					<option value="">Choose a medium</option>
+					<option value="painting">Painting</option>
+					<option value="drawing">Drawing</option>
+					<option value="sculpture">Sculpture</option>
+				</select>
+
+				<label for="post-photo">Photo link</label>
+				<input id="post-photo" type="url" placeholder="Paste a web address for your photo, like https://..." />
+
+				<label for="post-username">Your name <span class="hint">(optional, leave blank to post as
+						Anonymous)</span></label>
+				<input id="post-username" type="text" />
+
+				<label for="post-description">Description <span class="hint">(optional)</span></label>
+				<textarea id="post-description" rows="3"
+					placeholder="Where are you stuck? What feedback would help?"></textarea>
+
+				<button id="post-submit" type="submit">Share post</button>
+				<p id="post-error" class="error" role="alert" hidden></p>
+				<p id="post-status" class="success" role="status" hidden></p>
+			</form>
+		</section>
+
+		<section class="panel" aria-labelledby="feed-heading">
+			<h2 id="feed-heading">Latest posts</h2>
+			<div class="controls">
+				<div class="view-buttons">
+					<button id="show-latest" type="button" class="active" aria-pressed="true">Latest</button>
+					<button id="show-top" type="button" aria-pressed="false">Most cheered</button>
+				</div>
+				<div id="filter-group" class="filter">
+					<label for="medium-filter">Show only</label>
+					<select id="medium-filter">
+						<option value="">All mediums</option>
+						<option value="painting">Painting</option>
+						<option value="drawing">Drawing</option>
+						<option value="sculpture">Sculpture</option>
+					</select>
+				</div>
+			</div>
+			<div id="feed" aria-live="polite"></div>
+		</section>
+	</main>
+
+	<script src="app.js" defer></script>
+</body>
+
+</html>

@@ -1,0 +1,55 @@
+{
+  "posts": [
+    {
+      "title": "Sketch",
+      "username": "Anonymous",
+      "medium": "drawing",
+      "photo": "https://images.unsplash.com/photo-1612641605722-60c66c66530c?q=80&w=1064&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+      "description": "Any advice?",
+      "commentSection": [],
+      "cheers": 2
+    },
+    {
+      "title": "Sketch",
+      "username": "Anonymous",
+      "medium": "drawing",
+      "photo": "https://images.unsplash.com/photo-1593472807861-5bb884af28f6?q=80&w=1611&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+      "description": "I dont know how to finish this",
+      "commentSection": [
+        {
+          "username": "Anonymous",
+          "text": "I think the hair needs work"
+        }
+      ],
+      "cheers": 7
+    },
+    {
+      "title": "painting",
+      "username": "Anonymous",
+      "medium": "painting",
+      "photo": "https://images.unsplash.com/photo-1608054361526-22b450195664?q=80&w=986&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+      "description": "",
+      "commentSection": [
+        {
+          "username": "Anonymous",
+          "text": "i think the nose could use work!"
+        }
+      ],
+      "cheers": 5
+    },
+    {
+      "title": "Realistic clay sculpture",
+      "username": "Anonymous",
+      "medium": "sculpture",
+      "photo": "https://images.unsplash.com/photo-1747191092806-c7da11881986?q=80&w=1036&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+      "description": "I feel like the proportions look off, any suggestions?",
+      "commentSection": [
+        {
+          "username": "Anonymous",
+          "text": "fix the nose"
+        }
+      ],
+      "cheers": 6
+    }
+  ]
+}
